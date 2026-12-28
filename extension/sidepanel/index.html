@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ZhiVault 采集器</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="masthead">
+        <div class="brand-lockup">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="5.5" cy="12" r="2.5"></circle>
+              <circle cx="18.5" cy="6" r="2.5"></circle>
+              <circle cx="18.5" cy="18" r="2.5"></circle>
+              <path d="M7.8 10.8 16.2 7.2M7.8 13.2l8.4 3.6"></path>
+            </svg>
+          </span>
+          <div>
+            <h1>ZhiVault</h1>
+            <p>知乎知识库采集端</p>
+          </div>
+        </div>
+        <button id="resetBtn" class="icon-button" type="button" title="清空本地扫描" aria-label="清空本地扫描" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5"></path>
+          </svg>
+        </button>
+      </header>
+
+      <nav class="primary-tabs" role="tablist" aria-label="采集模式">
+        <button id="modeScanBtn" class="primary-tab is-active" type="button" role="tab" aria-selected="true">
+          关注扫描
+        </button>
+        <button id="modeArchiveBtn" class="primary-tab" type="button" role="tab" aria-selected="false">
+          主页采集
+        </button>
+      </nav>
+
+      <main id="scanWorkspace">
+        <section class="overview" aria-labelledby="overviewTitle">
+          <div class="section-heading">
+            <div>
+              <h2 id="overviewTitle">扫描进度</h2>
+              <p id="stateDetail">等待输入扫描起点</p>
+            </div>
+            <span id="stateBadge" class="state-badge" data-state="IDLE">未开始</span>
+          </div>
+
+          <div class="metric-grid" aria-label="扫描统计">
+            <div class="metric">
+              <strong id="metricL1">0 / 0</strong>
+              <span>一级完成</span>
+            </div>
+            <div class="metric">
+              <strong id="metricCandidates">0</strong>
+              <span>候选用户</span>
+            </div>
+            <div class="metric">
+              <strong id="metricMatches">0</strong>
+              <span>共同 ≥ 2</span>
+            </div>
+            <div class="metric">
+              <strong id="metricEdges">0</strong>
+              <span>二级关系</span>
+            </div>
+          </div>
+
+          <div class="progress-block">
+            <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressTrack">
+              <span id="progressFill"></span>
+            </div>
+            <div class="progress-caption">
+              <span id="currentTaskText">尚未开始扫描</span>
+              <strong id="progressPercent">0%</strong>
+            </div>
+            <p id="rateText" class="rate-text" hidden></p>
+          </div>
+        </section>
+
+        <section class="scan-setup" aria-labelledby="setupTitle">
+          <div class="section-heading compact">
+            <div>
+              <h2 id="setupTitle">扫描起点</h2>
+              <p>留空时读取当前登录账号</p>
+            </div>
+          </div>
+          <form id="scanForm" novalidate>
+            <label class="sr-only" for="rootInput">知乎用户 token 或个人主页链接</label>
+            <div class="input-row">
+              <input
+                id="rootInput"
+                name="root"
+                type="text"
+                inputmode="url"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="知乎主页链接或 url_token"
+              />
+              <button id="primaryBtn" class="button primary" type="submit">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="m8 5 11 7-11 7V5Z"></path>
+                </svg>
+                <span>开始扫描</span>
+              </button>
+            </div>
+            <p id="setupHint" class="field-hint">扫描会在当前知乎标签页内发起，不会读取或上传你的 Cookie。</p>
+          </form>
+          <button id="pauseBtn" class="button secondary full-width" type="button" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M8 5v14M16 5v14"></path>
+            </svg>
+            <span>暂停扫描</span>
+          </button>
+        </section>
+
+        <section id="captchaBanner" class="action-banner danger" aria-live="assertive" hidden>
+          <div class="banner-copy">
+            <span class="banner-kicker">需要人工处理</span>
+            <h2>知乎要求安全验证</h2>
+            <p>请在知乎页面完成滑块或验证码，再回来继续。失败的那一页会自动重试。</p>
+          </div>
+          <div class="banner-actions">
+            <button id="captchaOpenBtn" class="button danger-outline" type="button">前往知乎处理</button>
+            <button id="captchaContinueBtn" class="button danger-solid" type="button">验证后继续</button>
+          </div>
+        </section>
+
+        <section id="manualBanner" class="action-banner neutral" aria-live="polite" hidden>
+          <div class="banner-copy">
+            <span class="banner-kicker">已保留断点</span>
+            <h2 id="manualBannerTitle">扫描已暂停</h2>
+            <p id="manualBannerText">当前页尚未写入，点击“继续扫描”会从这一页重新开始。</p>
+          </div>
+        </section>
+
+        <section class="workspace" aria-label="扫描结果">
+          <div class="tabs" role="tablist" aria-label="结果视图">
+            <button id="tabRanking" class="tab is-active" type="button" role="tab" aria-selected="true" aria-controls="panelRanking">
+              共同关注
+              <span id="rankingCount">0</span>
+            </button>
+            <button id="tabTasks" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panelTasks">
+              一级任务
+              <span id="tasksCount">0</span>
+            </button>
+            <button id="tabLogs" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panelLogs">
+              运行日志
+              <span id="logsCount">0</span>
+            </button>
+          </div>
+
+          <section id="panelRanking" class="tab-panel" role="tabpanel" aria-labelledby="tabRanking">
+            <div class="ranking-controls">
+              <label class="search-field">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7"></circle>
+                  <path d="m20 20-4-4"></path>
+                </svg>
+                <span class="sr-only">搜索候选用户</span>
+                <input id="rankingSearch" type="search" placeholder="搜索昵称、简介或 token" />
+              </label>
+              <div class="filter-row">
+                <label>
+                  <span>共同关注</span>
+                  <select id="minCoFollow">
+                    <option value="1">至少 1 人</option>
+                    <option value="2" selected>至少 2 人</option>
+                    <option value="3">至少 3 人</option>
+                    <option value="5">至少 5 人</option>
+                    <option value="10">至少 10 人</option>
+                  </select>
+                </label>
+                <label class="checkbox-field">
+                  <input id="excludeFollowed" type="checkbox" checked />
+                  <span>隐藏起点已关注</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="export-bar">
+              <p id="rankingSummary">扫描后在这里聚合排序</p>
+              <div class="button-group">
+                <button id="exportCsvBtn" class="button small ghost" type="button" disabled>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <path d="M12 3v12M7 10l5 5 5-5M5 21h14"></path>
+                  </svg>
+                  CSV
+                </button>
+                <button id="exportJsonBtn" class="button small ghost" type="button" disabled>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3M10 8 6 12l4 4M14 8l4 4-4 4"></path>
+                  </svg>
+                  JSON
+                </button>
+              </div>
+            </div>
+
+            <div id="rankingEmpty" class="empty-state">
+              <span class="empty-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                  <circle cx="6" cy="12" r="2"></circle>
+                  <circle cx="18" cy="7" r="2"></circle>
+                  <circle cx="18" cy="17" r="2"></circle>
+                  <path d="m7.8 11.2 8.4-3.4M7.8 12.8l8.4 3.4"></path>
+                </svg>
+              </span>
+              <h3>排行尚未生成</h3>
+              <p>扫描至少一个一级账号后，会在这里按共同关注人数排序。</p>
+            </div>
+            <ol id="rankingList" class="ranking-list" aria-live="polite"></ol>
+            <button id="loadMoreRankingBtn" class="button secondary full-width" type="button" hidden>显示更多</button>
+          </section>
+
+          <section id="panelTasks" class="tab-panel" role="tabpanel" aria-labelledby="tabTasks" hidden>
+            <div class="task-controls">
+              <label class="search-field">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7"></circle>
+                  <path d="m20 20-4-4"></path>
+                </svg>
+                <span class="sr-only">搜索一级任务</span>
+                <input id="taskSearch" type="search" placeholder="搜索一级关注用户" />
+              </label>
+              <select id="taskStatusFilter" aria-label="按任务状态筛选">
+                <option value="all">全部状态</option>
+                <option value="in_progress">扫描中</option>
+                <option value="pending">待扫描</option>
+                <option value="done">已完成</option>
+                <option value="skipped">已跳过</option>
+              </select>
+            </div>
+            <div id="taskEmpty" class="empty-state">
+              <h3>还没有一级任务</h3>
+              <p>开始扫描后，起点账号关注的用户会出现在这里。</p>
+            </div>
+            <ul id="taskList" class="task-list"></ul>
+            <button id="loadMoreTasksBtn" class="button secondary full-width" type="button" hidden>显示更多</button>
+          </section>
+
+          <section id="panelLogs" class="tab-panel" role="tabpanel" aria-labelledby="tabLogs" hidden>
+            <div class="log-toolbar">
+              <p>最近的扫描事件保存在本机。</p>
+              <button id="clearLogsBtn" class="text-button" type="button">清空日志</button>
+            </div>
+            <div id="logEmpty" class="empty-state compact">
+              <h3>暂无运行记录</h3>
+              <p>开始扫描后，这里会记录每页进度、等待冷却和人工接管。</p>
+            </div>
+            <ol id="logList" class="log-list" aria-live="polite"></ol>
+          </section>
+        </section>
+      </main>
+
+      <section id="archiveWorkspace" class="archive-workspace" hidden>
+        <section class="overview" aria-labelledby="archiveTitle">
+          <div class="section-heading">
+            <div>
+              <h2 id="archiveTitle">主页内容采集</h2>
+              <p id="archiveStateDetail">从本地后端领取任务并严格串行抓取</p>
+            </div>
+            <span id="archiveStateBadge" class="state-badge" data-state="IDLE">未开始</span>
+          </div>
+          <div class="metric-grid" aria-label="归档统计">
+            <div class="metric">
+              <strong id="archiveMetricPhase">—</strong>
+              <span>当前阶段</span>
+            </div>
+            <div class="metric">
+              <strong id="archiveMetricFetched">0</strong>
+              <span>已抓内容</span>
+            </div>
+            <div class="metric">
+              <strong id="archiveMetricComments">0</strong>
+              <span>热评批次</span>
+            </div>
+            <div class="metric">
+              <strong id="archiveMetricWait">0s</strong>
+              <span>最近等待</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="scan-setup" aria-labelledby="archiveSetupTitle">
+          <div class="section-heading compact">
+            <div>
+              <h2 id="archiveSetupTitle">采集起点</h2>
+              <p>可识别当前知乎主页，或输入 url_token</p>
+            </div>
+          </div>
+          <div class="input-row">
+            <input id="archiveTokenInput" type="text" autocomplete="off" spellcheck="false" placeholder="主页链接或 url_token" />
+            <button id="detectProfileBtn" class="button secondary" type="button">识别当前页</button>
+          </div>
+          <div class="archive-controls">
+            <label>
+              <span>频率预设</span>
+              <select id="archivePreset">
+                <option value="balanced" selected>均衡档（推荐）</option>
+                <option value="conservative">保守挂机档</option>
+                <option value="fast">试探快速档</option>
+              </select>
+            </label>
+            <label>
+              <span>采集模式</span>
+              <select id="archiveMode">
+                <option value="FULL">全量</option>
+                <option value="INCREMENTAL">增量</option>
+              </select>
+            </label>
+          </div>
+          <div class="archive-action-grid">
+            <button id="claimTaskBtn" class="button secondary" type="button">领取队列任务</button>
+            <button id="createTaskBtn" class="button primary" type="button">创建并开始</button>
+          </div>
+          <button id="pauseArchiveBtn" class="button secondary full-width" type="button" hidden>暂停采集</button>
+          <p id="archiveHint" class="field-hint">严格串行请求；正文、评论和断点由本地 FastAPI + SQLite 保存。</p>
+        </section>
+
+        <section id="archiveCaptchaBanner" class="action-banner danger" aria-live="assertive" hidden>
+          <div class="banner-copy">
+            <span class="banner-kicker">需要人工处理</span>
+            <h2>知乎要求安全验证</h2>
+            <p>完成后点击继续，系统会从失败的那一页恢复。</p>
+          </div>
+          <div class="banner-actions">
+            <button id="archiveCaptchaOpenBtn" class="button danger-outline" type="button">前往知乎</button>
+            <button id="archiveCaptchaContinueBtn" class="button danger-solid" type="button">验证后继续</button>
+          </div>
+        </section>
+
+        <section id="archiveManualBanner" class="action-banner neutral" hidden>
+          <div class="banner-copy">
+            <span class="banner-kicker">已保留断点</span>
+            <h2 id="archiveManualTitle">采集已暂停</h2>
+            <p id="archiveManualText">点击继续会从最后一个完整页面恢复。</p>
+          </div>
+          <div class="banner-actions single">
+            <button id="archiveManualContinueBtn" class="button primary" type="button">继续采集</button>
+          </div>
+        </section>
+
+        <section class="workspace" aria-label="最近采集内容">
+          <div class="tab-panel">
+            <div class="log-toolbar">
+              <p id="archiveTaskSummary">尚未领取任务</p>
+              <button id="clearArchiveLogBtn" class="text-button" type="button">清空记录</button>
+            </div>
+            <div id="archiveEmpty" class="empty-state compact">
+              <h3>还没有采集任务</h3>
+              <p>先启动本地后端，再从 Web 管理台加入任务，或识别当前主页后直接创建。</p>
+            </div>
+            <ol id="archiveLogList" class="log-list" aria-live="polite"></ol>
+          </div>
+        </section>
+      </section>
+
+      <section class="scan-setup" aria-labelledby="backendSetupTitle">
+        <div class="section-heading compact">
+          <div>
+            <h2 id="backendSetupTitle">本地后端</h2>
+            <p>默认 http://127.0.0.1:8765，修改端口后在此同步</p>
+          </div>
+        </div>
+        <div class="input-row">
+          <input id="backendUrlInput" type="text" autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1:8765" />
+          <button id="saveBackendUrlBtn" class="button secondary" type="button">保存</button>
+        </div>
+        <p id="backendUrlHint" class="field-hint">非本机地址保存时会请求扩展主机访问权限。</p>
+      </section>
+    </div>
+
+    <dialog id="confirmDialog" class="confirm-dialog">
+      <form method="dialog">
+        <h2 id="confirmTitle">确认操作</h2>
+        <p id="confirmText"></p>
+        <div class="dialog-actions">
+          <button class="button secondary" value="cancel">取消</button>
+          <button id="confirmActionBtn" class="button danger-solid" value="confirm">确认</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

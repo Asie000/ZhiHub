@@ -1,0 +1,20 @@
+{
+  "name": "zhivault",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "ZhiVault：本地知乎个人知识库、AI 提纯与 Obsidian 导出系统",
+  "scripts": {
+    "build": "npm --prefix frontend run build",
+    "check:extension": "node --check extension/background.js && node --check extension/content.js && node --check extension/sidepanel/app.js && node --check extension/sidepanel/archive-panel.js && node --check extension/utils/rate_limiter.js && node --check extension/utils/keep_awake.js && node --check extension/utils/api_client.js && node --check extension/utils/zhihu-url.js",
+    "check:backend": "python -m compileall -q backend/app",
+    "check": "npm run check:extension && npm --prefix frontend run check && npm run check:backend",
+    "test": "node --test tests/rate_limiter.test.mjs tests/zhihu_url.test.mjs && python -m pytest backend/tests -q",
+    "test:ui": "node tests/frontend-smoke.mjs",
+    "test:e2e": "node tests/e2e-scan.mjs && node tests/e2e-archive.mjs",
+    "start": "python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8765"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1"
+  }
+}

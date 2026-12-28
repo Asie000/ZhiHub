@@ -1,0 +1,11 @@
+fastapi>=0.115,<1
+uvicorn[standard]>=0.34,<1
+sqlalchemy>=2.0.36,<3
+aiosqlite>=0.20,<1
+httpx>=0.28,<1
+beautifulsoup4>=4.12,<5
+markdownify>=0.14,<2
+openai>=1.58,<2
+pydantic>=2.10,<3
+pytest>=8.3,<9
+pytest-asyncio>=0.25,<1
