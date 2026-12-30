@@ -42,8 +42,8 @@ app.add_middleware(
     allow_origins=[
         "http://127.0.0.1:8765",
         "http://localhost:8765",
-        "http://127.0.0.1:5173",
-        "http://localhost:5173",
+        "http://127.0.0.1:5174",
+        "http://localhost:5174",
     ],
     allow_origin_regex=r"^http://(127\.0\.0\.1|localhost|\[::1\]):\d+$",
     allow_credentials=False,

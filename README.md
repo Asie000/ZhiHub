@@ -64,7 +64,7 @@ npm run build
 npm start
 ```
 
-开发管理台时，另开一个终端运行 `npm --prefix frontend run dev`，访问 `http://127.0.0.1:5173`；Vite 会把 `/api` 代理到 `8765`。
+开发管理台时，另开一个终端运行 `npm --prefix frontend run dev`，访问 `http://127.0.0.1:5174`；Vite 会把 `/api` 代理到 `8765`。
 
 ## 加载扩展
 

@@ -37,7 +37,7 @@ def test_api_requires_token_and_blocks_cross_site_and_bad_host():
         assert client.get("/api/contents", headers=auth_headers).status_code == 200
 
         # Token 接口本身可从同源/扩展获取，但不允许跨站网页读取
-        token_resp = client.get("/api/auth/token", headers={"Origin": "http://127.0.0.1:5173"})
+        token_resp = client.get("/api/auth/token", headers={"Origin": "http://127.0.0.1:5174"})
         assert token_resp.status_code == 200 and token_resp.json()["token"] == token
         assert client.get("/api/auth/token", headers={"Origin": "https://evil.example"}).status_code == 403
         assert client.get(

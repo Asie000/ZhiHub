@@ -36,8 +36,14 @@ function Open-ZhiVault {
     }
 }
 
-if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
-    throw "未找到 Python。请先安装 Python 3.11 或更高版本，并勾选 Add Python to PATH。"
+$VenvPython = Join-Path $BackendDir ".venv\Scripts\python.exe"
+if (Test-Path -LiteralPath $VenvPython) {
+    $PythonPath = $VenvPython
+}
+elseif (Get-Command python -ErrorAction SilentlyContinue) {
+    }
+else {
+    throw "未找到 Python。请先安装 Python 3.11 或更高版本，或创建 backend\.venv。"
 }
 
 if (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
@@ -54,10 +60,10 @@ if (Test-ZhiVaultRunning) {
 }
 
 Write-Step "检查后端依赖..."
-& python -c "import fastapi, uvicorn, sqlalchemy, aiosqlite, httpx, bs4, markdownify, openai, pydantic" 2>$null
+& $PythonPath -c "import fastapi, uvicorn, sqlalchemy, aiosqlite, httpx, bs4, markdownify, openai, pydantic" 2>$null
 if ($LASTEXITCODE -ne 0) {
     Write-Step "安装后端依赖..."
-    & python -m pip install -r (Join-Path $BackendDir "requirements.txt")
+    & $PythonPath -m pip install -r (Join-Path $BackendDir "requirements.txt")
     if ($LASTEXITCODE -ne 0) {
         throw "后端依赖安装失败，请检查网络和 Python 环境。"
     }
