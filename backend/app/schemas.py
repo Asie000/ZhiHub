@@ -92,6 +92,13 @@ class ContentPatch(BaseModel):
     is_trashed: bool | int | None = None
 
 
+class ContentBatchPatch(BaseModel):
+    uids: list[str] = Field(min_length=1, max_length=200)
+    ai_category: str | None = None
+    ai_keep: bool | int | None = None
+    is_trashed: bool | int | None = None
+
+
 class AIConfig(BaseModel):
     base_url: str = "https://api.openai.com/v1"
     api_key: str = ""

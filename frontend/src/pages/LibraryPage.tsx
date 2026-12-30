@@ -66,10 +66,16 @@ export function LibraryPage() {
   const [sort, setSort] = useState("score");
   const [page, setPage] = useState(1);
   const [openUid, setOpenUid] = useState<string | null>(null);
+  const [selectedUids, setSelectedUids] = useState<string[]>([]);
   const toast = useToast();
   const queryClient = useQueryClient();
 
   const config = useQuery({ queryKey: ["ai-config"], queryFn: api.aiConfig });
+  const stats = useQuery({
+    queryKey: ["content-stats"],
+    queryFn: api.contentStats,
+    refetchInterval: 15_000
+  });
   const authors = useQuery({
     queryKey: ["content-authors"],
     queryFn: api.contentAuthors,
@@ -110,7 +116,20 @@ export function LibraryPage() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["contents"] });
       void queryClient.invalidateQueries({ queryKey: ["content"] });
+      void queryClient.invalidateQueries({ queryKey: ["content-stats"] });
       toast.push("内容设置已更新", "success");
+    },
+    onError: (error: Error) => toast.push(error.message, "error")
+  });
+
+  const batchPatch = useMutation({
+    mutationFn: (patchData: { ai_keep?: boolean; is_trashed?: boolean }) =>
+      api.batchPatchContents(selectedUids, patchData),
+    onSuccess: (res) => {
+      setSelectedUids([]);
+      void queryClient.invalidateQueries({ queryKey: ["contents"] });
+      void queryClient.invalidateQueries({ queryKey: ["content-stats"] });
+      toast.push(`已批量更新 ${res.updated} 篇内容`, "success");
     },
     onError: (error: Error) => toast.push(error.message, "error")
   });
@@ -186,6 +205,35 @@ export function LibraryPage() {
           </div>
         }
       />
+
+      {stats.data ? (
+        <section className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="border border-line bg-white px-4 py-3">
+            <span className="text-[11px] text-muted">有效内容</span>
+            <div className="mt-1 font-number text-2xl font-bold text-ink">
+              {formatNumber(stats.data.active)}
+            </div>
+          </div>
+          <div className="border border-line bg-white px-4 py-3">
+            <span className="text-[11px] text-muted">AI 推荐保留</span>
+            <div className="mt-1 font-number text-2xl font-bold text-jade-deep">
+              {formatNumber(stats.data.kept_count)}
+            </div>
+          </div>
+          <div className="border border-line bg-white px-4 py-3">
+            <span className="text-[11px] text-muted">平均 AI 评分</span>
+            <div className="mt-1 font-number text-2xl font-bold text-ink">
+              {stats.data.avg_score ?? "—"}
+            </div>
+          </div>
+          <div className="border border-line bg-white px-4 py-3">
+            <span className="text-[11px] text-muted">回收站</span>
+            <div className="mt-1 font-number text-2xl font-bold text-muted">
+              {formatNumber(stats.data.trashed)}
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       <section className="border-y border-line bg-white px-4 py-4">
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(220px,1.3fr)_170px_150px_1fr]">
@@ -361,6 +409,52 @@ export function LibraryPage() {
         </div>
       </section>
 
+      {selectedUids.length > 0 ? (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border border-line bg-[#f3f7f2] px-4 py-2.5 text-xs">
+          <span>
+            已选 <strong className="font-number">{selectedUids.length}</strong> 篇内容
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={batchPatch.isPending}
+              onClick={() => batchPatch.mutate({ ai_keep: true })}
+            >
+              批量推荐保留
+            </Button>
+            {filters.is_trashed ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={batchPatch.isPending}
+                onClick={() => batchPatch.mutate({ is_trashed: false })}
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                批量还原
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={batchPatch.isPending}
+                onClick={() => batchPatch.mutate({ is_trashed: true })}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                移入回收站
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setSelectedUids([])}
+            >
+              取消选择
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
       <section className="mt-4 border-y border-line bg-white">
         {contents.isLoading ? (
           <div className="px-4 py-14 text-center text-sm text-muted">正在读取内容库…</div>
@@ -374,6 +468,20 @@ export function LibraryPage() {
               >
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="checkbox"
+                      aria-label={`选择 ${item.title || item.uid}`}
+                      checked={selectedUids.includes(item.uid)}
+                      onClick={(event) => event.stopPropagation()}
+                      onChange={(event) => {
+                        setSelectedUids((prev) =>
+                          event.target.checked
+                            ? Array.from(new Set([...prev, item.uid]))
+                            : prev.filter((id) => id !== item.uid)
+                        );
+                      }}
+                      className="h-3.5 w-3.5 accent-jade-deep"
+                    />
                     <Badge tone="neutral">{typeLabels[item.type] || item.type}</Badge>
                     {item.ai_category ? (
                       <Badge tone="green">{item.ai_category}</Badge>

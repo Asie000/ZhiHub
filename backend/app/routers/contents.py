@@ -4,12 +4,12 @@ import json
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database import get_session
 from ..models import Author, Comment, Content
-from ..schemas import ContentPatch
+from ..schemas import ContentBatchPatch, ContentPatch
 from ..services.cleaner import clean_content
 from ..services.query import apply_content_filters
 from ..utils import normalize_zhihu_content_url, utc_now
@@ -52,6 +52,90 @@ def serialize_content(content: Content) -> dict[str, Any]:
         "is_trashed": bool(content.is_trashed),
         "ingested_at": content.ingested_at,
     }
+
+
+@router.get("/stats")
+async def get_content_stats(
+    session: AsyncSession = Depends(get_session),
+):
+    total = (await session.execute(select(func.count(Content.uid)))).scalar_one() or 0
+    active = (
+        await session.execute(
+            select(func.count(Content.uid)).where(Content.is_trashed == 0)
+        )
+    ).scalar_one() or 0
+    paywalled = (
+        await session.execute(
+            select(func.count(Content.uid)).where(Content.is_trashed == 0, Content.is_paywalled == 1)
+        )
+    ).scalar_one() or 0
+    comments_synced = (
+        await session.execute(
+            select(func.count(Content.uid)).where(Content.is_trashed == 0, Content.comments_synced == 1)
+        )
+    ).scalar_one() or 0
+    kept_count = (
+        await session.execute(
+            select(func.count(Content.uid)).where(Content.is_trashed == 0, Content.ai_keep == 1)
+        )
+    ).scalar_one() or 0
+    avg_score_raw = (
+        await session.execute(
+            select(func.avg(Content.ai_score)).where(
+                Content.is_trashed == 0, Content.ai_score.is_not(None)
+            )
+        )
+    ).scalar_one()
+    type_rows = (
+        await session.execute(
+            select(Content.type, func.count(Content.uid))
+            .where(Content.is_trashed == 0)
+            .group_by(Content.type)
+        )
+    ).all()
+    status_rows = (
+        await session.execute(
+            select(Content.ai_status, func.count(Content.uid))
+            .where(Content.is_trashed == 0)
+            .group_by(Content.ai_status)
+        )
+    ).all()
+    return {
+        "total": int(total),
+        "active": int(active),
+        "trashed": int(total - active),
+        "paywalled": int(paywalled),
+        "comments_synced": int(comments_synced),
+        "kept_count": int(kept_count),
+        "avg_score": round(float(avg_score_raw), 2) if avg_score_raw is not None else None,
+        "by_type": {str(k): int(v) for k, v in type_rows},
+        "by_ai_status": {str(k): int(v) for k, v in status_rows},
+    }
+
+
+@router.post("/batch")
+async def batch_patch_contents(
+    payload: ContentBatchPatch,
+    session: AsyncSession = Depends(get_session),
+):
+    data = payload.model_dump(exclude_unset=True)
+    data.pop("uids", None)
+    if not data:
+        raise HTTPException(status_code=400, detail="请至少指定一个要批量更新的字段")
+    rows = (
+        await session.execute(select(Content).where(Content.uid.in_(payload.uids)))
+    ).scalars().all()
+    now = utc_now()
+    for content in rows:
+        if "ai_category" in data:
+            content.ai_category = data["ai_category"]
+        if "ai_keep" in data and data["ai_keep"] is not None:
+            content.ai_keep = 1 if bool(data["ai_keep"]) else 0
+        if "is_trashed" in data and data["is_trashed"] is not None:
+            content.is_trashed = 1 if bool(data["is_trashed"]) else 0
+        content.updated_time = content.updated_time or now
+    await session.commit()
+    return {"ok": True, "updated": len(rows)}
 
 
 @router.get("/authors")
@@ -257,3 +341,17 @@ async def patch_content(
     await session.commit()
     await session.refresh(content)
     return serialize_content(content)
+
+
+@router.delete("/{uid}")
+async def delete_content(
+    uid: str,
+    session: AsyncSession = Depends(get_session),
+):
+    content = await session.get(Content, uid)
+    if not content:
+        raise HTTPException(status_code=404, detail="内容不存在")
+    await session.execute(delete(Comment).where(Comment.content_uid == uid))
+    await session.delete(content)
+    await session.commit()
+    return {"ok": True, "uid": uid}

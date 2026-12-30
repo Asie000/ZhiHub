@@ -8,6 +8,7 @@ import type {
   ContentDetail,
   ContentFilters,
   ContentItem,
+  ContentStats,
   CrawlTask,
   DryRunItem,
   ExportFilters,
@@ -162,6 +163,7 @@ export const api = {
         sort: filters.sort || "score"
       })}`
     ),
+  contentStats: () => request<ContentStats>("/api/contents/stats"),
   contentAuthors: () =>
     request<{ items: ContentAuthor[] }>("/api/contents/authors"),
   contentCategories: () =>
@@ -172,6 +174,18 @@ export const api = {
     request<ContentItem>(`/api/contents/${encodeURIComponent(uid)}`, {
       method: "PATCH",
       body: JSON.stringify(patch)
+    }),
+  batchPatchContents: (
+    uids: string[],
+    patch: { ai_category?: string; ai_keep?: boolean; is_trashed?: boolean }
+  ) =>
+    request<{ ok: boolean; updated: number }>("/api/contents/batch", {
+      method: "POST",
+      body: JSON.stringify({ uids, ...patch })
+    }),
+  deleteContent: (uid: string) =>
+    request<{ ok: boolean; uid: string }>(`/api/contents/${encodeURIComponent(uid)}`, {
+      method: "DELETE"
     }),
 
   aiConfig: () => request<AIConfig>("/api/ai/config"),

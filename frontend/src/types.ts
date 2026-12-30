@@ -32,6 +32,18 @@ export type ContentAuthor = {
   content_count: number;
 };
 
+export type ContentStats = {
+  total: number;
+  active: number;
+  trashed: number;
+  paywalled: number;
+  comments_synced: number;
+  kept_count: number;
+  avg_score: number | null;
+  by_type: Record<string, number>;
+  by_ai_status: Record<string, number>;
+};
+
 export type ContentCategory = {
   name: string;
   content_count: number;
